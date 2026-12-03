@@ -1,0 +1,14 @@
+{
+  "name": "ai-code-chat-file-image",
+  "version": "1.0.0",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.1",
+    "multer": "^1.4.5-lts.1",
+    "openai": "^4.70.0",
+    "undici": "^7.2.0"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
