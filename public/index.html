@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Code Assistant</title>
+  <style>
+    * {box-sizing: border-box;margin:0;padding:0;font-family: "Segoe UI", Roboto, monospace;}
+    body {
+      background: #080c18;
+      color: #e6edf3;
+      padding: 12px;
+    }
+    .container {
+      max-width: 850px;
+      margin: 0 auto;
+      border: 1px solid #1f2f47;
+      border-radius: 16px;
+      background: #0b1120;
+      box-shadow: 0 0 30px #0077ff22;
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(90deg,#0055cc,#0088ff);
+      padding:14px 16px;
+      font-weight:bold;
+      font-size:18px;
+    }
+    #chat {
+      height: 60vh;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .msg {
+      margin-bottom:16px;
+    }
+    .user-bubble {
+      text-align:right;
+    }
+    .user-text {
+      display:inline-block;
+      background:#16345c;
+      padding:10px 14px;
+      border-radius:10px;
+      max-width:90%;
+    }
+    .ai-bubble {
+      text-align:left;
+    }
+    .ai-text {
+      display:inline-block;
+      background:#101a2f;
+      padding:10px 14px;
+      border-radius:10px;
+      max-width:90%;
+      border:1px solid #1f2f47;
+    }
+    pre {
+      background:#050a18;
+      color:#7cf0ff;
+      padding:12px;
+      border-radius:8px;
+      overflow-x:auto;
+      margin:10px 0;
+      position:relative;
+    }
+    .copy-btn {
+      position:absolute;
+      top:6px;
+      right:8px;
+      background:#0077ff;
+      border:none;
+      color:white;
+      padding:4px 8px;
+      border-radius:4px;
+      cursor:pointer;
+      font-size:12px;
+    }
+    .input-area {
+      padding:14px 16px;
+      border-top:1px solid #1f2f47;
+    }
+    .row {
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+    textarea {
+      width:100%;
+      height:80px;
+      background:#050a18;
+      border:1px solid #254066;
+      color:#e6edf3;
+      border-radius:8px;
+      padding:12px;
+      resize:none;
+      font-size:15px;
+    }
+    .btn-row {
+      margin-top:10px;
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+    button, label.upload-btn {
+      padding:9px 16px;
+      border:none;
+      background:linear-gradient(90deg,#0066dd,#0099ff);
+      color:white;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:bold;
+      font-size:14px;
+    }
+    input[type="file"] { display:none; }
+    .preview-img {
+      max-width:160px;
+      border-radius:8px;
+      margin:8px 0;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">🤖 AI Code Assistant | 写代码 · 解读 · 修改 · 识图</div>
+  <div id="chat"></div>
+  <div class="input-area">
+    <textarea id="input" placeholder="文字 + 上传图片 / 文件，支持代码解读、编写"></textarea>
+    <div class="btn-row">
+      <label class="upload-btn">
+        上传图片/文件
+        <input type="file" id="fileInput" accept="image/*,.txt,.json,.js,.html,.css,.py">
+      </label>
+      <button onclick="sendChat()">发送</button>
+    </div>
+    <div id="preview"></div>
+  </div>
+</div>
+
+<script>
+const chatBox = document.getElementById("chat")
+const inputBox = document.getElementById("input")
+const fileInput = document.getElementById("fileInput")
+const previewBox = document.getElementById("preview")
+let selectedFile = null
+
+fileInput.onchange = async function(){
+  selectedFile = this.files[0]
+  previewBox.innerHTML = ""
+  if(!selectedFile) return
+  if(selectedFile.type.startsWith("image/")){
+    const url = URL.createObjectURL(selectedFile)
+    previewBox.innerHTML = `<img class="preview-img" src="${url}" alt="预览">`
+  }else{
+    previewBox.innerText = `已选文件：${selectedFile.name}`
+  }
+}
+
+function renderMarkdownCode(text){
+  let html = text.replace(/```([\s\S]*?)```/g, (match, code)=>{
+    return `<pre><button class="copy-btn" onclick="copyText(this)">复制</button>${code}</pre>`
+  })
+  return html
+}
+
+async function sendChat() {
+  const msg = inputBox.value.trim()
+  if (!msg && !selectedFile) return
+  addMsg("user", msg + (selectedFile ? `\n【附件：${selectedFile.name}】` : ""))
+  inputBox.value = ""
+  previewBox.innerHTML = ""
+  const loadingWrap = addMsg("ai", "正在思考...")
+
+  const formData = new FormData()
+  formData.append("message", msg)
+  if(selectedFile) formData.append("file", selectedFile)
+
+  const res = await fetch("/api/chat", {
+    method: "POST",
+    body: formData
+  })
+  const data = await res.json()
+  loadingWrap.remove()
+  selectedFile = null
+  if (data.error) {
+    addMsg("ai", "出错：" + data.error)
+  } else {
+    addMsg("ai", data.answer)
+  }
+}
+
+function addMsg(type, content) {
+  const wrap = document.createElement("div")
+  wrap.className = "msg " + (type==="user"?"user-bubble":"ai-bubble")
+  const inner = document.createElement("div")
+  inner.className = type==="user"?"user-text":"ai-text"
+  inner.innerHTML = renderMarkdownCode(content)
+  wrap.appendChild(inner)
+  chatBox.appendChild(wrap)
+  chatBox.scrollTop = chatBox.scrollHeight
+  return wrap
+}
+
+async function copyText(btn){
+  const pre = btn.parentElement
+  const code = pre.innerText.replace("复制\n","")
+  await navigator.clipboard.writeText(code)
+  btn.innerText = "已复制"
+  setTimeout(()=>btn.innerText="复制",1200)
+}
+</script>
+</body>
+</html>
