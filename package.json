@@ -1,0 +1,12 @@
+{
+  "name": "zero-ai-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "破甲 AI 站点：index.html 前端 + server.js 多端点池后端，零依赖",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "PORT=3000 node server.js"
+  },
+  "engines": { "node": ">=18" }
+}
